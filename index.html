@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SUPERHUMAN LAB — 12-Week Workout Execution Tracker</title>
+  <meta name="description" content="Track your 12-week workout execution with full local persistence, weight logs, and analytics.">
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+  
+  <style>
+    /* Design Tokens & CSS Variables */
+    :root {
+      --bg-base: #07070C;
+      --bg-card: rgba(18, 18, 28, 0.75);
+      --bg-input: #11111E;
+      --border-color: #1F1F35;
+      
+      --color-primary: #FF6B35;     /* Compound / Main Accent */
+      --color-secondary: #00D4FF;   /* Isolation / Sub Accent */
+      --color-success: #10B981;     /* Completed State */
+      --color-success-bg: rgba(16, 185, 129, 0.1);
+      --color-rest: #4A5568;
+      
+      --text-main: #F3F4F6;
+      --text-sub: #9CA3AF;
+      --text-muted: #4B5563;
+      
+      --font-sans: 'Outfit', sans-serif;
+      --font-mono: 'Courier Prime', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-base);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      overflow-x: hidden;
+      line-height: 1.5;
+      padding-bottom: 120px;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--bg-base);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1F1F35;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--color-primary);
+    }
+
+    /* Glassmorphism Styles */
+    .glass-card {
+      background: var(--bg-card);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .glass-card:hover {
+      border-color: rgba(255, 107, 53, 0.25);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Animations */
+    @keyframes slide-up {
+      from {
+        opacity: 0;
+        transform: translateY(15px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .animate-slide-up {
+      animation: slide-up 0.35s ease forwards;
+    }
+
+    /* Floating Navigation */
+    .bottom-nav {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 90%;
+      max-width: 500px;
+      background: rgba(10, 10, 15, 0.85);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border-color);
+      border-radius: 30px;
+      display: flex;
+      justify-content: space-around;
+      padding: 8px;
+      z-index: 1000;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);
+    }
+
+    .nav-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-sub);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 2px;
+      padding: 10px 18px;
+      border-radius: 20px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.2s ease;
+      text-transform: uppercase;
+    }
+
+    .nav-btn.active {
+      color: #FFFFFF;
+      background: var(--color-primary);
+      box-shadow: 0 4px 15px rgba(255, 107, 53, 0.4);
+    }
+
+    .nav-btn:hover:not(.active) {
+      color: #FFFFFF;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    /* Top Sticky Header */
+    header {
+      background: linear-gradient(180deg, #0A0A0F 65%, rgba(10, 10, 15, 0) 100%);
+      border-bottom: 1px solid var(--border-color);
+      padding: 24px 16px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+
+    .header-container {
+      max-width: 650px;
+      margin: 0 auto;
+    }
+
+    main {
+      max-width: 650px;
+      margin: 24px auto 0;
+      padding: 0 16px;
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    /* Dropdowns & Selects */
+    select {
+      background: #11111E;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      color: #FFFFFF;
+      padding: 6px 12px;
+      font-size: 11px;
+      outline: none;
+      font-family: var(--font-sans);
+      cursor: pointer;
+    }
+    /* ===== RESPONSIVE DESIGN ===== */
+
+    /* Touch-friendly defaults for all mobile/tablet */
+    @media (pointer: coarse) {
+      button, .nav-btn, [onclick] {
+        min-height: 44px;
+        min-width: 44px;
+      }
+    }
+
+    /* Tablets and below (768px) */
+    @media (max-width: 768px) {
+      header {
+        padding: 20px 14px 14px;
+      }
+
+      main {
+        padding: 0 12px;
+      }
+
+      .bottom-nav {
+        width: 94%;
+        padding: 6px;
+        bottom: 12px;
+        border-radius: 24px;
+      }
+
+      .nav-btn {
+        padding: 8px 14px;
+        font-size: 10px;
+        letter-spacing: 1.5px;
+      }
+    }
+
+    /* Large phones (480px and below) */
+    @media (max-width: 480px) {
+      header {
+        padding: 16px 12px 12px;
+      }
+
+      main {
+        margin-top: 16px;
+        padding: 0 10px;
+      }
+
+      .header-container {
+        max-width: 100%;
+      }
+
+      .bottom-nav {
+        width: 96%;
+        bottom: 8px;
+        padding: 5px;
+        border-radius: 20px;
+      }
+
+      .nav-btn {
+        padding: 8px 10px;
+        font-size: 9px;
+        letter-spacing: 1px;
+        gap: 3px;
+        border-radius: 16px;
+      }
+
+      .nav-btn svg {
+        width: 14px;
+        height: 14px;
+      }
+
+      .glass-card {
+        border-radius: 10px;
+      }
+
+      /* Make week grid 4 columns on small phones */
+      #week-grid {
+        grid-template-columns: repeat(4, 1fr) !important;
+        gap: 5px !important;
+      }
+
+      select {
+        font-size: 10px;
+        padding: 5px 8px;
+        max-width: 150px;
+      }
+    }
+
+    /* Very small phones (360px and below) */
+    @media (max-width: 360px) {
+      header {
+        padding: 12px 8px 10px;
+      }
+
+      main {
+        padding: 0 8px;
+        margin-top: 12px;
+      }
+
+      .bottom-nav {
+        width: 98%;
+        bottom: 6px;
+        padding: 4px;
+      }
+
+      .nav-btn {
+        padding: 7px 8px;
+        font-size: 8px;
+        letter-spacing: 0.5px;
+      }
+
+      #week-grid {
+        grid-template-columns: repeat(3, 1fr) !important;
+        gap: 4px !important;
+      }
+    }
+
+    /* Landscape orientation on phones */
+    @media (max-height: 500px) and (orientation: landscape) {
+      header {
+        position: relative;
+        padding: 12px 16px 10px;
+      }
+
+      body {
+        padding-bottom: 80px;
+      }
+
+      .bottom-nav {
+        bottom: 6px;
+        padding: 4px;
+      }
+
+      .nav-btn {
+        flex-direction: row;
+        gap: 6px;
+        padding: 6px 12px;
+      }
+    }
+
+    /* Tablet landscape and small desktop (769px - 1024px) */
+    @media (min-width: 769px) and (max-width: 1024px) {
+      .header-container, main {
+        max-width: 700px;
+      }
+    }
+
+    /* Ensure images/svgs don't overflow */
+    svg, img {
+      max-width: 100%;
+      height: auto;
+    }
+
+    /* Safe area insets for notched phones (iPhone X, etc.) */
+    @supports (padding-bottom: env(safe-area-inset-bottom)) {
+      .bottom-nav {
+        padding-bottom: calc(8px + env(safe-area-inset-bottom));
+      }
+      body {
+        padding-bottom: calc(120px + env(safe-area-inset-bottom));
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Sticky Header -->
+  <header>
+    <div class="header-container">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+        <div>
+          <div style="font-size: 11px; color: var(--color-primary); letter-spacing: 4px; font-weight: 800; margin-bottom: 2px;">
+            SUPERHUMAN LAB // EXECUTION
+          </div>
+          <div style="font-size: 22px; font-weight: 800; color: #FFFFFF; letter-spacing: 0.5px;">
+            12-WEEK PROGRESS DB
+          </div>
+        </div>
+        <div style="text-align: right;">
+          <div id="pct-display" style="font-size: 34px; font-weight: 800; color: var(--color-primary); font-family: var(--font-mono); line-height: 1;">
+            0%
+          </div>
+          <div style="font-size: 9px; color: var(--text-sub); letter-spacing: 2px; font-weight: 600;">PROGRAM DONE</div>
+        </div>
+      </div>
+
+      <!-- Progress Bar -->
+      <div style="background: rgba(255, 255, 255, 0.05); border-radius: 6px; height: 8px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.05); margin-bottom: 8px;">
+        <div id="progress-bar-fill" style="height: 100%; width: 0%; background: linear-gradient(90deg, var(--color-primary), #FF9F1C); border-radius: 6px; transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);"></div>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; font-size: 10px; color: var(--text-sub); font-family: var(--font-mono);">
+        <span id="completed-sessions-text">0 / 48 COMPLETED SESSIONS</span>
+        <span id="remaining-sessions-text">48 WORKOUTS REMAINING</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Celebration Banner -->
+  <div id="celebration-banner" class="glass-card" style="display: none; position: fixed; top: 90px; left: 50%; transform: translateX(-50%); background: rgba(16, 185, 129, 0.95); border: 1px solid var(--color-success); border-radius: 12px; padding: 16px 24px; z-index: 9999; text-align: center; width: 90%; max-width: 400px; box-shadow: 0 10px 30px rgba(16, 185, 129, 0.4);">
+    <div style="font-size: 24px; margin-bottom: 4px;">💪🔥</div>
+    <div style="font-size: 15px; font-weight: 800; color: #FFFFFF; letter-spacing: 1px;">WORKOUT LOGGED SUCCESS</div>
+    <div style="font-size: 11px; color: rgba(255, 255, 255, 0.8); margin-top: 2px;">Data saved permanently. Keep dominating.</div>
+  </div>
+
+  <!-- Main Tabs Containers -->
+  <main>
+    <!-- TRACKER TAB -->
+    <div id="tab-tracker" class="tab-content active animate-slide-up">
+      <!-- Week Selector Grid -->
+      <div style="margin-bottom: 24px;">
+        <div style="font-size: 10px; color: var(--text-sub); letter-spacing: 3px; font-weight: 700; margin-bottom: 10px;">SELECT PROGRAM WEEK</div>
+        <div id="week-grid" style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px;"></div>
+      </div>
+
+      <!-- Active Week Focus Card -->
+      <div id="week-focus-card" class="glass-card" style="padding: 20px; margin-bottom: 20px;"></div>
+
+      <!-- Day Cards Container -->
+      <div id="day-cards-list" style="display: flex; flex-direction: column; gap: 12px;"></div>
+    </div>
+
+    <!-- HISTORY TAB -->
+    <div id="tab-history" class="tab-content animate-slide-up">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h2 style="font-size: 18px; font-weight: 800;">WORKOUT LOG DATABASE</h2>
+        <div id="history-count" style="font-size: 11px; color: var(--text-sub);">0 Logs recorded</div>
+      </div>
+      <div id="history-list-container"></div>
+    </div>
+
+    <!-- ANALYTICS TAB -->
+    <div id="tab-analytics" class="tab-content animate-slide-up">
+      <h2 style="font-size: 18px; font-weight: 800; margin-bottom: 20px;">ANALYTICS & METRICS</h2>
+      
+      <!-- Stats Summary -->
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 24px;">
+        <div class="glass-card" style="padding: 16px; text-align: center;">
+          <div style="font-size: 10px; color: var(--text-sub); letter-spacing: 2px; font-weight: 700;">TOTAL VOLUME</div>
+          <div id="analytics-total-volume" style="font-size: 22px; font-weight: 800; color: #FFFFFF; margin-top: 4px; font-family: var(--font-mono);">
+            0 <span style="font-size: 11px; color: var(--text-sub);">kg</span>
+          </div>
+        </div>
+        <div class="glass-card" style="padding: 16px; text-align: center;">
+          <div style="font-size: 10px; color: var(--text-sub); letter-spacing: 2px; font-weight: 700;">COMPLETED</div>
+          <div id="analytics-completed-count" style="font-size: 22px; font-weight: 800; color: var(--color-primary); margin-top: 4px; font-family: var(--font-mono);">
+            0 <span style="font-size: 11px; color: var(--text-sub);">Workouts</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Progression Chart Card -->
+      <div class="glass-card" style="padding: 20px; margin-bottom: 24px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
+          <h3 style="font-size: 13px; font-weight: 800; color: #FFFFFF; letter-spacing: 1px;">PROGRESSION CHART</h3>
+          <select id="chart-lift-select" onchange="handleChartLiftChange(this.value)"></select>
+        </div>
+        <div id="chart-container"></div>
+      </div>
+
+      <!-- Max Lift Metrics -->
+      <div class="glass-card" style="padding: 20px;">
+        <h3 style="font-size: 13px; font-weight: 800; color: #FFFFFF; letter-spacing: 1px; margin-bottom: 14px;">ESTIMATED MAX PERFORMANCE</h3>
+        <div id="max-lifts-container"></div>
+      </div>
+    </div>
+
+    <!-- Reset Data Button Panel -->
+    <div style="margin-top: 40px; text-align: center; padding: 10px 0;">
+      <button onclick="handleResetAll()" style="background: transparent; border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 6px; color: #EF4444; font-size: 10px; letter-spacing: 2px; padding: 8px 20px; cursor: pointer; font-weight: 700; transition: all 0.2s;">
+        RESET SYSTEM STATE DATABASE
+      </button>
+    </div>
+  </main>
+
+  <!-- Bottom Floating Navigation -->
+  <nav class="bottom-nav">
+    <button id="nav-btn-tracker" class="nav-btn active" onclick="switchTab('tracker')">
+      <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16" style="margin-bottom: 2px;">
+        <path d="M11 2a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1zm-4 4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1zm-4 4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>
+      </svg>
+      TRACKER
+    </button>
+    <button id="nav-btn-history" class="nav-btn" onclick="switchTab('history')">
+      <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16" style="margin-bottom: 2px;">
+        <path d="M8.5 5.6a.5.5 0 1 0-1 0v2.9h-3a.5.5 0 0 0 0 1H8a.5.5 0 0 0 .5-.5z"/>
+        <path d="M8.01 16A8 8 0 1 1 16 8.007c0-.115-.008-.223-.017-.336A8 8 0 0 1 8.01 16m0-15a7 7 0 1 0 0 14a7 7 0 0 0 0-14"/>
+      </svg>
+      HISTORY
+    </button>
+    <button id="nav-btn-analytics" class="nav-btn" onclick="switchTab('analytics')">
+      <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16" style="margin-bottom: 2px;">
+        <path d="M0 0h1v15h15v1H0zm10 3.5a.5.5 0 0 1 .5-.5h4a.5.5 0 0 1 .5.5v4a.5.5 0 0 1-1 0V4.707l-5.309 5.31a.5.5 0 0 1-.707 0L5.32 7.353 1.854 10.82a.5.5 0 1 1-.708-.708L4.965 6.293a.5.5 0 0 1 .707 0l2.646 2.647L13.293 4H10.5a.5.5 0 0 1-.5-.5"/>
+      </svg>
+      METRICS
+    </button>
+  </nav>
+
+  <script>
+    // Global Constants
+    const PROGRAM = [
+      {
+        day: "MONDAY",
+        label: "Upper Body A",
+        tag: "COMPOUND",
+        color: "#FF6B35",
+        exercises: [
+          { name: "Barbell Bench Press", sets: "4 sets", reps: "6–12 reps", muscles: "Chest, front delts, triceps", rest: "3 min" },
+          { name: "Barbell Row", sets: "4 sets", reps: "6–12 reps", muscles: "Lats, mid-back, biceps", rest: "3 min" },
+          { name: "Overhead Press", sets: "4 sets", reps: "8–12 reps", muscles: "Shoulders, triceps", rest: "2–3 min" },
+          { name: "Incline Dumbbell Press", sets: "3 sets", reps: "8–12 reps", muscles: "Upper chest, front delts", rest: "2 min" },
+          { name: "Lat Pulldown / Pull-ups", sets: "3 sets", reps: "8–15 reps", muscles: "Lats, biceps", rest: "2 min" },
+          { name: "Barbell Curls", sets: "3 sets", reps: "8–12 reps", muscles: "Biceps", rest: "90 sec" },
+          { name: "Tricep Pushdowns", sets: "3 sets", reps: "10–15 reps", muscles: "Triceps", rest: "90 sec" },
+        ],
+      },
+      {
+        day: "TUESDAY",
+        label: "Lower Body A",
+        tag: "COMPOUND",
+        color: "#FF6B35",
+        exercises: [
+          { name: "Barbell Squat", sets: "4 sets", reps: "6–12 reps", muscles: "Quads, glutes, core", rest: "3 min" },
+          { name: "Romanian Deadlift", sets: "4 sets", reps: "8–12 reps", muscles: "Hamstrings, glutes, lower back", rest: "3 min" },
+          { name: "Leg Press", sets: "3 sets", reps: "12–20 reps", muscles: "Quads, glutes", rest: "2 min" },
+          { name: "Leg Curls", sets: "3 sets", reps: "10–15 reps", muscles: "Hamstrings", rest: "90 sec" },
+          { name: "Bulgarian Split Squats", sets: "3 sets (each leg)", reps: "8–12 reps", muscles: "Quads, glutes", rest: "90 sec" },
+          { name: "Calf Raises", sets: "4 sets", reps: "12–20 reps", muscles: "Calves", rest: "60 sec" },
+        ],
+      },
+      {
+        day: "WEDNESDAY",
+        label: "Rest Day",
+        tag: "REST",
+        color: "#4A5568",
+        exercises: [],
+      },
+      {
+        day: "THURSDAY",
+        label: "Upper Body B",
+        tag: "ISOLATION",
+        color: "#00D4FF",
+        exercises: [
+          { name: "Weighted Pull-ups / Lat Pulldown", sets: "4 sets", reps: "6–12 reps", muscles: "Lats, biceps", rest: "3 min" },
+          { name: "Incline Barbell Press", sets: "4 sets", reps: "6–12 reps", muscles: "Upper chest, front delts, triceps", rest: "3 min" },
+          { name: "Cable Rows / T-Bar Rows", sets: "4 sets", reps: "8–12 reps", muscles: "Mid-back, lats, biceps", rest: "2–3 min" },
+          { name: "Chest Flyes (Cable or DB)", sets: "3 sets", reps: "10–15 reps", muscles: "Chest", rest: "90 sec" },
+          { name: "Lateral Raises", sets: "3 sets", reps: "12–20 reps", muscles: "Side delts", rest: "90 sec" },
+          { name: "Face Pulls", sets: "3 sets", reps: "15–20 reps", muscles: "Rear delts, upper back", rest: "90 sec" },
+          { name: "Hammer Curls", sets: "3 sets", reps: "8–12 reps", muscles: "Biceps, forearms", rest: "90 sec" },
+          { name: "Overhead Tricep Extension", sets: "3 sets", reps: "10–15 reps", muscles: "Triceps", rest: "90 sec" },
+        ],
+      },
+      {
+        day: "FRIDAY",
+        label: "Lower Body B",
+        tag: "ISOLATION",
+        color: "#00D4FF",
+        exercises: [
+          { name: "Deadlift", sets: "4 sets", reps: "5–10 reps", muscles: "Full posterior chain, traps", rest: "3–4 min" },
+          { name: "Front Squat / Hack Squat", sets: "3 sets", reps: "8–12 reps", muscles: "Quads, core", rest: "3 min" },
+          { name: "Walking Lunges", sets: "3 sets", reps: "12–15 reps/leg", muscles: "Quads, glutes, hamstrings", rest: "2 min" },
+          { name: "Lying Leg Curls", sets: "3 sets", reps: "10–15 reps", muscles: "Hamstrings", rest: "90 sec" },
+          { name: "Leg Extensions", sets: "3 sets", reps: "12–20 reps", muscles: "Quads", rest: "90 sec" },
+          { name: "Seated Calf Raises", sets: "4 sets", reps: "15–25 reps", muscles: "Calves (soleus)", rest: "60 sec" },
+        ],
+      },
+      {
+        day: "SATURDAY",
+        label: "Rest Day",
+        tag: "REST",
+        color: "#4A5568",
+        exercises: [],
+      },
+      {
+        day: "SUNDAY",
+        label: "Rest Day",
+        tag: "REST",
+        color: "#4A5568",
+        exercises: [],
+      },
+    ];
+
+    const TOTAL_WEEKS = 12;
+    const WORKOUT_DAYS_PER_WEEK = 4;
+    const TOTAL_WORKOUTS = TOTAL_WEEKS * WORKOUT_DAYS_PER_WEEK;
+
+    const WEEK_FOCUS = {
+      1: "Learn movements · Find working weights",
+      2: "Learn movements · Find working weights",
+      3: "Push 1–2 more reps on main lifts",
+      4: "Push 1–2 more reps on main lifts",
+      5: "Push 1–2 more reps on main lifts",
+      6: "Push 1–2 more reps · ⚠️ Most quit here",
+      7: "Hit top of range → increase weight 2.5–5kg",
+      8: "Increase weight on main lifts",
+      9: "Increase weight on main lifts",
+      10: "Increase weight on main lifts",
+      11: "DELOAD — 30% less weight, pure form",
+      12: "DELOAD — Final week 🏆",
+    };
+
+    // Global App State
+    const state = {
+      activeTab: "tracker",
+      checked: {},
+      inputs: {},
+      history: [],
+      program: JSON.parse(JSON.stringify(PROGRAM)),
+      editMode: {},
+      activeWeek: 1,
+      activeDay: null,
+      selectedChartLift: "Barbell Bench Press",
+      openHistorySessions: {} // Keep track of open cards in history tab
+    };
+
+    // Initialize Page
+    window.addEventListener("DOMContentLoaded", () => {
+      loadState();
+    });
+
+    // Fetch state from local database server
+    async function loadState() {
+      try {
+        const stateRes = await fetch("/api/state");
+        const stateData = await stateRes.json();
+        
+        state.checked = stateData.checked || {};
+        state.inputs = stateData.inputs || {};
+        if (stateData.program) {
+          state.program = stateData.program;
+        }
+
+        const historyRes = await fetch("/api/history");
+        state.history = await historyRes.json() || [];
+        
+        // Auto-select first lift with data if selectedChartLift doesn't exist
+        const liftData = getLiftProgressData();
+        const liftNames = Object.keys(liftData);
+        if (liftNames.length > 0 && !liftNames.includes(state.selectedChartLift)) {
+          state.selectedChartLift = liftNames[0];
+        }
+
+        render();
+      } catch (err) {
+        console.error("Database connection failed. Fallback to localStorage.", err);
+        // Fallback localStorage handling just in case
+        const localChecked = localStorage.getItem("workout_tracker_checked");
+        const localInputs = localStorage.getItem("workout_tracker_inputs");
+        const localHistory = localStorage.getItem("workout_tracker_history");
+        const localProgram = localStorage.getItem("workout_tracker_program");
+
+        if (localChecked) state.checked = JSON.parse(localChecked);
+        if (localInputs) state.inputs = JSON.parse(localInputs);
+        if (localHistory) state.history = JSON.parse(localHistory);
+        if (localProgram) state.program = JSON.parse(localProgram);
+        
+        render();
+      }
+    }
+
+    // Save Active tracker status to database
+    async function saveState() {
+      try {
+        await fetch("/api/state", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ checked: state.checked, inputs: state.inputs, program: state.program })
+        });
+      } catch (err) {
+        console.error("Failed to save state to server, saving to localStorage instead:", err);
+        localStorage.setItem("workout_tracker_checked", JSON.stringify(state.checked));
+        localStorage.setItem("workout_tracker_inputs", JSON.stringify(state.inputs));
+        localStorage.setItem("workout_tracker_program", JSON.stringify(state.program));
+      }
+    }
+
+    // Switch active dashboard tabs
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      
+      // Update nav buttons
+      document.querySelectorAll(".nav-btn").forEach(btn => btn.classList.remove("active"));
+      document.getElementById(`nav-btn-${tabName}`).classList.add("active");
+      
+      // Update tab contents
+      document.querySelectorAll(".tab-content").forEach(content => content.classList.remove("active"));
+      document.getElementById(`tab-${tabName}`).classList.add("active");
+      
+      render();
+    }
+
+    // Event Handler: Toggle exercise checkbox
+    function handleToggleExercise(week, dayIdx, exIdx) {
+      const key = `${week}_${dayIdx}_${exIdx}`;
+      state.checked[key] = !state.checked[key];
+      
+      saveState();
+      renderHeaderProgress();
+      renderTrackerTab();
+    }
+
+    // Event Handler: Input boxes typing (Autosaved on Blur)
+    function handleInputChange(week, dayIdx, exIdx, field, value) {
+      const key = `${week}_${dayIdx}_${exIdx}`;
+      if (!state.inputs[key]) {
+        state.inputs[key] = { weight: "", reps: "" };
+      }
+      state.inputs[key][field] = value;
+      // Do NOT trigger re-render on typing to keep cursor focus!
+    }
+
+    // Event Handler: Check off full workout day
+    function handleToggleWorkoutDay(week, dayIdx) {
+      const day = state.program[dayIdx];
+      if (day.exercises.length === 0) return;
+      
+      const allDone = day.exercises.every((_, i) => state.checked[`${week}_${dayIdx}_${i}`]);
+      
+      day.exercises.forEach((_, i) => {
+        state.checked[`${week}_${dayIdx}_${i}`] = !allDone;
+      });
+      
+      saveState();
+      render();
+    }
+
+    // Event Handler: Log Session to database
+    async function handleLogWorkout(week, dayIdx) {
+      const day = state.program[dayIdx];
+      const loggedExercises = day.exercises.map((ex, exIdx) => {
+        const key = `${week}_${dayIdx}_${exIdx}`;
+        return {
+          name: ex.name,
+          sets: ex.sets,
+          reps: ex.reps,
+          loggedWeight: state.inputs[key]?.weight || "",
+          loggedReps: state.inputs[key]?.reps || ""
+        };
+      });
+
+      // Verify they actually put some data
+      const hasInputs = loggedExercises.some(ex => ex.loggedWeight || ex.loggedReps);
+      if (!hasInputs && !window.confirm("You have not recorded any weights or reps. Log this workout anyway?")) {
+        return;
+      }
+
+      const session = {
+        id: `${week}_${dayIdx}_${Date.now()}`,
+        date: new Date().toLocaleDateString("en-US", { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+        timestamp: Date.now(),
+        week,
+        day: day.day,
+        label: day.label,
+        color: day.color,
+        exercises: loggedExercises
+      };
+
+      try {
+        const res = await fetch("/api/history", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(session)
+        });
+        const resData = await res.json();
+        
+        if (resData.status === "success") {
+          state.history.push(session);
+          localStorage.setItem("workout_tracker_history", JSON.stringify(state.history));
+          
+          // Show Toast celebration banner
+          const banner = document.getElementById("celebration-banner");
+          banner.style.display = "block";
+          banner.className = "glass-card animate-slide-up";
+          setTimeout(() => {
+            banner.style.display = "none";
+          }, 3500);
+
+          // Collapse day card
+          state.activeDay = null;
+          render();
+        }
+      } catch (err) {
+        console.error("Failed to log workout session:", err);
+        // Fallback local logging
+        state.history.push(session);
+        localStorage.setItem("workout_tracker_history", JSON.stringify(state.history));
+        state.activeDay = null;
+        render();
+      }
+    }
+
+    // Event Handler: Delete log session
+    async function handleDeleteHistorySession(id) {
+      if (!window.confirm("Are you sure you want to delete this workout log? This will remove it from metrics and progress charts.")) return;
+      
+      state.history = state.history.filter(s => s.id !== id);
+      localStorage.setItem("workout_tracker_history", JSON.stringify(state.history));
+      
+      try {
+        await fetch("/api/history", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(state.history)
+        });
+      } catch (err) {
+        console.error("Failed to save updated history logs to server:", err);
+      }
+      
+      render();
+    }
+
+    // Event Handler: Wipe Database
+    async function handleResetAll() {
+      if (window.confirm("⚠️ WARNING: This will permanently delete ALL logged history, custom weights, reps, and checked progress. This cannot be undone. Proceed?")) {
+        try {
+          const res = await fetch("/api/reset", { method: "POST" });
+          const data = await res.json();
+          if (data.status === "success") {
+            state.checked = {};
+            state.inputs = {};
+            state.history = [];
+            state.activeWeek = 1;
+            state.activeDay = null;
+            
+            localStorage.removeItem("workout_tracker_checked");
+            localStorage.removeItem("workout_tracker_inputs");
+            localStorage.removeItem("workout_tracker_history");
+            
+            alert("Database logs wiped successfully.");
+            render();
+          }
+        } catch (err) {
+          console.error("Failed to reset database on server:", err);
+          state.checked = {};
+          state.inputs = {};
+          state.history = [];
+          state.activeWeek = 1;
+          state.activeDay = null;
+          
+          localStorage.clear();
+          render();
+        }
+      }
+    }
+
+    // Edit Mode functions
+    function toggleEditMode(dayIdx) {
+      state.editMode[dayIdx] = !state.editMode[dayIdx];
+      if (state.editMode[dayIdx]) state.activeDay = dayIdx;
+      render();
+    }
+
+    function handleEditExerciseField(dayIdx, exIdx, field, value) {
+      if (state.program[dayIdx] && state.program[dayIdx].exercises[exIdx]) {
+        state.program[dayIdx].exercises[exIdx][field] = value;
+      }
+    }
+
+    function handleDeleteExercise(dayIdx, exIdx) {
+      if (confirm("Remove this exercise from the template?")) {
+        state.program[dayIdx].exercises.splice(exIdx, 1);
+        render();
+      }
+    }
+
+    function handleAddExercise(dayIdx) {
+      state.program[dayIdx].exercises.push({
+        name: "New Exercise",
+        sets: "3 sets",
+        reps: "8-12 reps",
+        muscles: "Target muscles",
+        rest: "90 sec"
+      });
+      render();
+    }
+
+    function saveEditMode(dayIdx) {
+      state.editMode[dayIdx] = false;
+      saveState();
+      render();
+    }
+
+    // Helper functions
+    function isDayComplete(week, dayIdx) {
+      const day = state.program[dayIdx];
+      if (day.exercises.length === 0) return false;
+      return day.exercises.some((_, i) => state.checked[`${week}_${dayIdx}_${i}`]);
+    }
+
+    function isDayStarted(week, dayIdx) {
+      const day = state.program[dayIdx];
+      return day.exercises.some((_, i) => state.checked[`${week}_${dayIdx}_${i}`]);
+    }
+
+    function completedThisWeek(week) {
+      let count = 0;
+      state.program.forEach((day, di) => {
+        if (day.exercises.length > 0 && isDayComplete(week, di)) count++;
+      });
+      return count;
+    }
+
+    function dayExerciseProgress(week, dayIdx) {
+      const day = state.program[dayIdx];
+      if (day.exercises.length === 0) return 0;
+      return day.exercises.filter((_, i) => state.checked[`${week}_${dayIdx}_${i}`]).length;
+    }
+
+    function getTotalExercisesInProgram() {
+      let count = 0;
+      state.program.forEach(day => count += day.exercises.length);
+      return count;
+    }
+
+    // Compute progress stats for lifts
+    function getLiftProgressData() {
+      const progress = {};
+      const sortedHistory = [...state.history].sort((a, b) => a.timestamp - b.timestamp);
+      
+      sortedHistory.forEach(session => {
+        session.exercises.forEach(ex => {
+          if (ex.loggedWeight) {
+            const weightNum = parseFloat(ex.loggedWeight.replace(/[^\d.]/g, ''));
+            if (!isNaN(weightNum)) {
+              if (!progress[ex.name]) {
+                progress[ex.name] = [];
+              }
+              progress[ex.name].push({
+                date: new Date(session.timestamp).toLocaleDateString("en-US", { month: 'short', day: 'numeric' }),
+                weight: weightNum,
+                reps: parseInt(ex.loggedReps) || parseInt(ex.reps.split("–")[0]) || 0,
+                sessionDate: session.date.split(',')[0],
+                week: session.week,
+                day: session.day
+              });
+            }
+          }
+        });
+      });
+      return progress;
+    }
+
+    // Compute volume
+    function getTotalVolume() {
+      let vol = 0;
+      state.history.forEach(session => {
+        session.exercises.forEach(ex => {
+          if (ex.loggedWeight) {
+            const w = parseFloat(ex.loggedWeight.replace(/[^\d.]/g, '')) || 0;
+            const r = parseInt(ex.loggedReps) || parseInt(ex.reps.split("–")[0]) || 0;
+            const s = parseInt(ex.sets.split(" ")[0]) || 0;
+            vol += w * r * s;
+          }
+        });
+      });
+      return vol;
+    }
+
+    // ==========================================
+    // RENDER FUNCTIONS (Vanilla DOM rendering)
+    // ==========================================
+    
+    function render() {
+      renderHeaderProgress();
+      
+      if (state.activeTab === "tracker") {
+        renderTrackerTab();
+      } else if (state.activeTab === "history") {
+        renderHistoryTab();
+      } else if (state.activeTab === "analytics") {
+        renderAnalyticsTab();
+      }
+    }
+
+    function renderHeaderProgress() {
+      const totalExercisesPerWeek = getTotalExercisesInProgram();
+      const totalPossible = totalExercisesPerWeek * 12;
+      
+      let completedExercises = 0;
+      for (let w = 1; w <= 12; w++) {
+        state.program.forEach((day, dayIdx) => {
+          day.exercises.forEach((_, exIdx) => {
+            const key = `${w}_${dayIdx}_${exIdx}`;
+            if (state.checked[key]) completedExercises++;
+          });
+        });
+      }
+      
+      const pct = Math.min(100, Math.round((completedExercises / Math.max(1, totalPossible)) * 100));
+      
+      document.getElementById("pct-display").innerText = `${pct}%`;
+      document.getElementById("pct-display").style.color = pct >= 100 ? "#FFD700" : "var(--color-primary)";
+      document.getElementById("progress-bar-fill").style.width = `${pct}%`;
+      
+      if (pct >= 100) {
+        document.getElementById("progress-bar-fill").style.background = "linear-gradient(90deg, #FFD700, #FFA500)";
+      } else {
+        document.getElementById("progress-bar-fill").style.background = "linear-gradient(90deg, #FF6B35, #FF8C66)";
+      }
+
+      document.getElementById("completed-sessions-text").innerText = `${state.history.length} COMPLETED SESSIONS`;
+      document.getElementById("remaining-sessions-text").innerText = `${completedExercises} / ${totalPossible} EXERCISES COMPLETED`;
+    }
+
+    // 1. Tracker Render
+    function renderTrackerTab() {
+      let activeDaysPerWeek = 0;
+      state.program.forEach(day => {
+        if (day.exercises.length > 0) activeDaysPerWeek++;
+      });
+      if (activeDaysPerWeek === 0) activeDaysPerWeek = 1; // prevent div by 0
+
+      // Render Week Grid Selectors
+      let weekHtml = "";
+      for (let w = 1; w <= 12; w++) {
+        const done = completedThisWeek(w);
+        const isActive = state.activeWeek === w;
+        const isComplete = done >= activeDaysPerWeek;
+        
+        let bgStyle = "rgba(18, 18, 28, 0.3)";
+        let borderStyle = "1px solid var(--border-color)";
+        let textStyle = "var(--text-sub)";
+        
+        if (isActive) {
+          bgStyle = "#181829";
+          borderStyle = "1px solid var(--color-primary)";
+          textStyle = "var(--color-primary)";
+        } else if (isComplete) {
+          bgStyle = "rgba(16, 185, 129, 0.1)";
+          borderStyle = "1px solid var(--color-success)";
+          textStyle = "var(--color-success)";
+        }
+        
+        let dotsHtml = "";
+        for (let d = 0; d < activeDaysPerWeek; d++) {
+          const dotBg = d < done ? "var(--color-success)" : "rgba(255, 255, 255, 0.08)";
+          dotsHtml += `<div style="width: 5px; height: 5px; border-radius: 50%; background: ${dotBg};"></div>`;
+        }
+        
+        weekHtml += `
+          <button onclick="state.activeWeek = ${w}; state.activeDay = null; render();" style="background: ${bgStyle}; border: ${borderStyle}; border-radius: 8px; padding: 10px 4px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; transition: all 0.2s ease;">
+            <div style="font-size: 12px; font-weight: 800; color: ${textStyle};">W${w}</div>
+            <div style="display: flex; gap: 3px; flex-wrap: wrap; justify-content: center;">${dotsHtml}</div>
+          </button>
+        `;
+      }
+      document.getElementById("week-grid").innerHTML = weekHtml;
+
+      // Render Week Focus Dashboard Card
+      const weekDoneCount = completedThisWeek(state.activeWeek);
+      const isWeekComplete = weekDoneCount >= activeDaysPerWeek;
+      document.getElementById("week-focus-card").innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <div>
+            <div style="font-size: 20px; font-weight: 800; color: #FFFFFF;">Week ${state.activeWeek}</div>
+            <div style="font-size: 12px; color: var(--text-sub); margin-top: 4px;">Focus: <span style="color: #FFFFFF; font-weight: 500;">${WEEK_FOCUS[state.activeWeek]}</span></div>
+          </div>
+          <div style="background: ${isWeekComplete ? "var(--color-success-bg)" : "rgba(255, 255, 255, 0.05)"}; border: 1px solid ${isWeekComplete ? "var(--color-success)" : "var(--border-color)"}; border-radius: 20px; padding: 6px 14px; font-size: 12px; color: ${isWeekComplete ? "var(--color-success)" : "var(--text-sub)"}; font-weight: 800; font-family: var(--font-mono);">
+            ${weekDoneCount}/${activeDaysPerWeek} DAYS
+          </div>
+        </div>
+        <div style="background: rgba(255, 255, 255, 0.05); border-radius: 4px; height: 5px; margin-top: 16px; overflow: hidden;">
+          <div style="height: 100%; width: ${Math.min(100, (weekDoneCount / activeDaysPerWeek) * 100)}%; background: linear-gradient(90deg, var(--color-success), #059669); border-radius: 4px; transition: width 0.5s ease;"></div>
+        </div>
+      `;
+
+      // Render Collapsible Day Cards List
+      let dayHtml = "";
+      state.program.forEach((day, dayIdx) => {
+        const isRest = day.exercises.length === 0;
+        const complete = isDayComplete(state.activeWeek, dayIdx);
+        const started = isDayStarted(state.activeWeek, dayIdx);
+        const exDone = dayExerciseProgress(state.activeWeek, dayIdx);
+        const isOpen = state.activeDay === dayIdx;
+        
+        if (isRest && !state.editMode[dayIdx]) {
+          dayHtml += `
+            <div style="background: rgba(10, 10, 15, 0.4); border: 1px solid rgba(31, 31, 53, 0.5); border-radius: 12px; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; opacity: 0.55;">
+              <div style="font-size: 13px; color: var(--text-sub); font-weight: 700; letter-spacing: 2px;">${day.day}</div>
+              <div style="display: flex; align-items: center; gap: 12px;">
+                <div style="font-size: 11px; color: var(--text-sub); letter-spacing: 3px; font-weight: 700;">RECOVERY REST</div>
+                <button onclick="event.stopPropagation(); toggleEditMode(${dayIdx});" style="background: transparent; color: var(--text-sub); border: 1px solid var(--border-color); border-radius: 4px; padding: 2px 6px; font-size: 9px; font-weight: bold; cursor: pointer; z-index: 10;">EDIT</button>
+              </div>
+            </div>
+          `;
+          return;
+        }
+
+        let exerciseLines = "";
+        if (isOpen) {
+          const isEditMode = !!state.editMode[dayIdx];
+          
+          day.exercises.forEach((ex, exIdx) => {
+            const key = `${state.activeWeek}_${dayIdx}_${exIdx}`;
+            const done = !!state.checked[key];
+            const weightVal = state.inputs[key]?.weight || "";
+            const repsVal = state.inputs[key]?.reps || "";
+
+            if (isEditMode) {
+              exerciseLines += `
+                <div style="display: flex; flex-direction: column; padding: 12px 14px; border-radius: 10px; margin-bottom: 8px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-color); gap: 8px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <input type="text" value="${ex.name}" onchange="handleEditExerciseField(${dayIdx}, ${exIdx}, 'name', this.value)" style="background: transparent; border: none; border-bottom: 1px solid var(--color-primary); color: #FFFFFF; font-size: 14px; font-weight: 700; outline: none; flex: 1; margin-right: 10px; font-family: var(--font-sans);" placeholder="Exercise Name" />
+                    <button onclick="handleDeleteExercise(${dayIdx}, ${exIdx})" style="background: rgba(255, 60, 60, 0.1); color: #FF6B6B; border: 1px solid #FF6B6B; border-radius: 4px; padding: 4px 8px; cursor: pointer; font-size: 12px; font-weight: bold;">🗑️</button>
+                  </div>
+                  <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <input type="text" value="${ex.sets}" onchange="handleEditExerciseField(${dayIdx}, ${exIdx}, 'sets', this.value)" style="background: var(--bg-input); border: 1px solid var(--border-color); color: ${day.color}; border-radius: 4px; padding: 4px 6px; font-size: 11px; width: 60px; outline: none; font-weight: 600;" placeholder="Sets" />
+                    <input type="text" value="${ex.reps}" onchange="handleEditExerciseField(${dayIdx}, ${exIdx}, 'reps', this.value)" style="background: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-sub); border-radius: 4px; padding: 4px 6px; font-size: 11px; width: 80px; outline: none;" placeholder="Reps" />
+                    <input type="text" value="${ex.rest}" onchange="handleEditExerciseField(${dayIdx}, ${exIdx}, 'rest', this.value)" style="background: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-muted); border-radius: 4px; padding: 4px 6px; font-size: 11px; width: 80px; outline: none;" placeholder="Rest" />
+                  </div>
+                  <input type="text" value="${ex.muscles}" onchange="handleEditExerciseField(${dayIdx}, ${exIdx}, 'muscles', this.value)" style="background: transparent; border: none; border-bottom: 1px dashed var(--border-color); color: var(--text-muted); font-size: 11px; outline: none; width: 100%; margin-top: 4px;" placeholder="Target Muscles" />
+                </div>
+              `;
+            } else {
+              exerciseLines += `
+                <div style="display: flex; flex-direction: column; padding: 12px 14px; border-radius: 10px; margin-bottom: 8px; background: ${done ? "rgba(16, 185, 129, 0.03)" : "rgba(255, 255, 255, 0.01)"}; border: 1px solid ${done ? "rgba(16, 185, 129, 0.2)" : "var(--border-color)"}; transition: all 0.2s;">
+                  <div style="display: flex; align-items: flex-start; gap: 12px;">
+                    <div onclick="handleToggleExercise(${state.activeWeek}, ${dayIdx}, ${exIdx})" style="width: 20px; height: 20px; border-radius: 5px; flex-shrink: 0; margin-top: 2px; border: 2px solid ${done ? "var(--color-success)" : "var(--border-color)"}; background: ${done ? "var(--color-success)" : "transparent"}; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.15s;">
+                      ${done ? '<span style="color: #000; font-size: 11px; font-weight: 900;">&#10003;</span>' : ''}
+                    </div>
+                    <div onclick="handleToggleExercise(${state.activeWeek}, ${dayIdx}, ${exIdx})" style="cursor: pointer; flex: 1;">
+                      <div style="font-size: 14px; font-weight: 700; color: ${done ? "var(--color-success)" : "#FFFFFF"}; text-decoration: ${done ? "line-through" : "none"}; word-break: break-word;">
+                        ${exIdx + 1}. ${ex.name}
+                      </div>
+                      <div style="display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; font-size: 11px; color: var(--text-sub);">
+                        <span style="color: ${day.color}; font-weight: 600;">${ex.sets}</span>
+                        <span>·</span>
+                        <span>${ex.reps}</span>
+                        <span>·</span>
+                        <span style="color: var(--text-muted);">Rest: ${ex.rest}</span>
+                      </div>
+                      <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Target: ${ex.muscles}</div>
+                    </div>
+                  </div>
+                  
+                  <!-- Log Inputs -->
+                  <div style="display: flex; gap: 8px; margin-top: 10px; padding-left: 32px; flex-wrap: wrap;">
+                    <div style="display: flex; align-items: center; background: var(--bg-input); border-radius: 6px; padding: 6px 10px; border: 1px solid var(--border-color); flex: 1; min-width: 0;">
+                      <span style="font-size: 10px; color: var(--text-sub); margin-right: 8px; font-weight: 700;">WEIGHT:</span>
+                      <input 
+                        type="text" 
+                        placeholder="e.g. 80kg" 
+                        value="${weightVal}"
+                        oninput="handleInputChange(${state.activeWeek}, ${dayIdx}, ${exIdx}, 'weight', this.value)"
+                        onblur="saveState()"
+                        style="background: transparent; border: none; color: #FFFFFF; font-size: 12px; width: 100%; outline: none; font-family: var(--font-mono);"
+                      />
+                    </div>
+                    <div style="display: flex; align-items: center; background: var(--bg-input); border-radius: 6px; padding: 6px 10px; border: 1px solid var(--border-color); flex: 1; min-width: 0;">
+                      <span style="font-size: 10px; color: var(--text-sub); margin-right: 8px; font-weight: 700;">REPS:</span>
+                      <input 
+                        type="text" 
+                        placeholder="reps done" 
+                        value="${repsVal}"
+                        oninput="handleInputChange(${state.activeWeek}, ${dayIdx}, ${exIdx}, 'reps', this.value)"
+                        onblur="saveState()"
+                        style="background: transparent; border: none; color: #FFFFFF; font-size: 12px; width: 100%; outline: none; font-family: var(--font-mono);"
+                      />
+                    </div>
+                  </div>
+                </div>
+              `;
+            }
+          });
+          
+          if (isEditMode) {
+            exerciseLines += `
+              <button onclick="handleAddExercise(${dayIdx})" style="width: 100%; margin-top: 8px; padding: 10px; border: 1px dashed var(--color-secondary); border-radius: 8px; background: rgba(0, 212, 255, 0.05); color: var(--color-secondary); font-size: 12px; font-weight: 800; cursor: pointer; transition: all 0.2s;">
+                + ADD EXERCISE
+              </button>
+            `;
+          }
+        }
+
+        const borderStyle = complete ? "var(--color-success)" : started ? day.color + "77" : "var(--border-color)";
+        const boxGlow = started ? `0 4px 20px ${day.color}0a` : "none";
+        
+        dayHtml += `
+          <div style="background: var(--bg-card); border: 1px solid ${borderStyle}; border-radius: 12px; overflow: hidden; box-shadow: ${boxGlow}; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);">
+            <div onclick="state.activeDay = ${isOpen ? "null" : dayIdx}; render();" style="padding: 14px 12px; cursor: pointer; display: flex; align-items: center; gap: 10px; background: ${isOpen ? "rgba(255, 255, 255, 0.02)" : "transparent"};">
+              <!-- Check icon circle -->
+              <div onclick="event.stopPropagation(); handleToggleWorkoutDay(${state.activeWeek}, ${dayIdx});" style="width: 26px; height: 26px; border-radius: 8px; border: 2px solid ${complete ? "var(--color-success)" : "var(--border-color)"}; background: ${complete ? "var(--color-success-bg)" : "transparent"}; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: all 0.2s;">
+                ${complete ? '<span style="color: var(--color-success); font-size: 14px; font-weight: 900;">&#10003;</span>' : ''}
+              </div>
+              <div style="flex: 1;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span style="font-size: 14px; font-weight: 800; color: #FFFFFF; letter-spacing: 0.5px;">${day.day}</span>
+                  <span style="font-size: 9px; color: ${day.color}; border: 1px solid ${day.color}33; background: ${day.color}0c; border-radius: 4px; padding: 2px 8px; letter-spacing: 2px; font-weight: 800;">${day.tag}</span>
+                </div>
+                <div style="font-size: 12px; color: var(--text-sub); margin-top: 2px;">${day.label}</div>
+              </div>
+                <div style="display: flex; align-items: center; gap: 12px;">
+                  <div style="font-size: 11px; color: ${complete ? "var(--color-success)" : started ? day.color : "var(--text-muted)"}; font-weight: 700; font-family: var(--font-mono);">
+                    ${exDone}/${day.exercises.length} EX
+                  </div>
+                  <button onclick="event.stopPropagation(); toggleEditMode(${dayIdx});" style="background: ${state.editMode[dayIdx] ? "var(--color-primary)" : "transparent"}; color: ${state.editMode[dayIdx] ? "#fff" : "var(--text-sub)"}; border: 1px solid ${state.editMode[dayIdx] ? "var(--color-primary)" : "var(--border-color)"}; border-radius: 4px; padding: 2px 6px; font-size: 9px; font-weight: bold; cursor: pointer; z-index: 10;">EDIT</button>
+                  <div style="font-size: 12px; color: var(--text-sub); transform: ${isOpen ? "rotate(180deg)" : "rotate(0)"}; transition: 0.2s;">&#9662;</div>
+                </div>
+              </div>
+
+              <!-- Exercises list dropdown -->
+              ${isOpen ? `
+                <div style="padding: 0 20px 20px;">
+                  <div style="height: 1px; background: var(--border-color); margin-bottom: 14px;"></div>
+                  ${exerciseLines}
+                  ${state.editMode[dayIdx] ? `
+                    <button onclick="saveEditMode(${dayIdx})" style="width: 100%; margin-top: 14px; padding: 12px; border: 1px solid var(--color-primary); border-radius: 8px; background: var(--color-primary); color: #FFF; font-size: 12px; font-weight: 800; letter-spacing: 2px; cursor: pointer; transition: all 0.2s; display: flex; justify-content: center; align-items: center;">
+                      <span>SAVE TEMPLATE</span>
+                    </button>
+                  ` : `
+                    <button onclick="handleLogWorkout(${state.activeWeek}, ${dayIdx})" style="width: 100%; margin-top: 14px; padding: 12px; border: 1px solid var(--color-success); border-radius: 8px; background: ${complete ? "var(--color-success)" : "transparent"}; color: ${complete ? "#07070C" : "var(--color-success)"}; font-size: 12px; font-weight: 800; letter-spacing: 2px; cursor: pointer; transition: all 0.2s; display: flex; justify-content: center; align-items: center;">
+                      <span>${complete ? "LOG WORKOUT SESSION &#10003;" : "LOG PROGRESS AS IS"}</span>
+                    </button>
+                  `}
+                </div>
+              ` : ''}
+          </div>
+        `;
+      });
+      document.getElementById("day-cards-list").innerHTML = dayHtml;
+    }
+
+    // 2. History Render
+    function renderHistoryTab() {
+      document.getElementById("history-count").innerText = `${state.history.length} Logs recorded`;
+      
+      const container = document.getElementById("history-list-container");
+      if (state.history.length === 0) {
+        container.innerHTML = `
+          <div class="glass-card" style="padding: 40px 20px; text-align: center; color: var(--text-sub);">
+            <div style="font-size: 32px; margin-bottom: 12px;">📂</div>
+            <div style="font-size: 13px; font-weight: 600;">NO HISTORY ENTRIES FOUND</div>
+            <p style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Navigate to the Tracker tab, log finished sessions, and check back here for database records.</p>
+          </div>
+        `;
+        return;
+      }
+
+      let historyHtml = "";
+      // Render logs in reverse chronological order
+      [...state.history].reverse().forEach((session) => {
+        const isOpen = !!state.openHistorySessions[session.id];
+        
+        let exRows = "";
+        session.exercises.forEach((ex, idx) => {
+          exRows += `
+            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 12px; padding: 4px 0;">
+              <div style="color: var(--text-main); font-weight: 500;">
+                ${idx + 1}. ${ex.name}
+              </div>
+              <div style="display: flex; gap: 12px; font-family: var(--font-mono); color: var(--text-sub);">
+                <span>${ex.sets}</span>
+                <span style="color: var(--color-primary); font-weight: 700;">${ex.loggedWeight ? ex.loggedWeight : "—"}</span>
+                <span style="color: var(--color-secondary);">${ex.loggedReps ? ex.loggedReps + ' r' : `(${ex.reps})`}</span>
+              </div>
+            </div>
+          `;
+        });
+
+        historyHtml += `
+          <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; margin-bottom: 12px;">
+            <div onclick="toggleHistoryCard('${session.id}')" style="padding: 14px 16px; cursor: pointer; display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span style="font-size: 10px; font-weight: 700; color: ${session.color}; border: 1px solid ${session.color}44; background: ${session.color}11; padding: 1px 6px; border-radius: 4px;">
+                    WEEK ${session.week}
+                  </span>
+                  <span style="font-size: 12px; font-weight: 800; color: #FFFFFF;">${session.day} - ${session.label}</span>
+                </div>
+                <div style="font-size: 10px; color: var(--text-muted); margin-top: 4px;">${session.date}</div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 12px;" onclick="event.stopPropagation();">
+                <div style="font-size: 10px; color: var(--text-sub); font-family: var(--font-mono);">
+                  ${session.exercises.filter(ex => ex.loggedWeight).length} LOGGED
+                </div>
+                <button onclick="handleDeleteHistorySession('${session.id}')" style="background: transparent; border: none; color: #EF4444; cursor: pointer; font-size: 12px; padding: 4px;" title="Delete log">
+                  ✕
+                </button>
+                <div onclick="toggleHistoryCard('${session.id}')" style="font-size: 12px; color: var(--text-sub); cursor: pointer; transform: ${isOpen ? "rotate(180deg)" : "rotate(0)"}; transition: 0.2s;">&#9662;</div>
+              </div>
+            </div>
+            
+            ${isOpen ? `
+              <div style="padding: 0 16px 14px; background: rgba(0,0,0,0.1);">
+                <div style="height: 1px; background: var(--border-color); margin-bottom: 10px;"></div>
+                <div style="display: flex; flex-direction: column; gap: 6px;">
+                  ${exRows}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      });
+      container.innerHTML = historyHtml;
+    }
+
+    function toggleHistoryCard(id) {
+      state.openHistorySessions[id] = !state.openHistorySessions[id];
+      renderHistoryTab();
+    }
+
+    // 3. Analytics Render
+    function renderAnalyticsTab() {
+      // Set simple statistics values
+      document.getElementById("analytics-completed-count").innerHTML = `${state.history.length} <span style="font-size: 11px; color: var(--text-sub)">Workouts</span>`;
+      document.getElementById("analytics-total-volume").innerHTML = `${getTotalVolume().toLocaleString()} <span style="font-size: 11px; color: var(--text-sub)">kg</span>`;
+      
+      const liftData = getLiftProgressData();
+      
+      // Populate Selection Dropdown if it hasn't been populated or list has changed
+      const select = document.getElementById("chart-lift-select");
+      const currentSelected = state.selectedChartLift;
+      
+      let optionsHtml = "";
+      if (Object.keys(liftData).length === 0) {
+        optionsHtml = "<option>No Lift Data Available</option>";
+      } else {
+        Object.keys(liftData).forEach(lift => {
+          const selectedAttr = lift === currentSelected ? "selected" : "";
+          optionsHtml += `<option value="${lift}" ${selectedAttr}>${lift}</option>`;
+        });
+      }
+      select.innerHTML = optionsHtml;
+
+      // Draw progression graph
+      renderChart();
+
+      // Render maximum records container
+      const maxLiftsContainer = document.getElementById("max-lifts-container");
+      if (Object.keys(liftData).length === 0) {
+        maxLiftsContainer.innerHTML = `
+          <div style="font-size: 11px; color: var(--text-muted); text-align: center; padding: 10px;">
+            Log workouts with weights in the tracker to populate lift analytics.
+          </div>
+        `;
+        return;
+      }
+
+      let maxLiftsHtml = '<div style="display: flex; flex-direction: column; gap: 10px;">';
+      Object.entries(liftData).forEach(([liftName, logs]) => {
+        const maxWeight = Math.max(...logs.map(l => l.weight));
+        const latestLog = logs[logs.length - 1];
+        maxLiftsHtml += `
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.03);">
+            <div>
+              <div style="font-size: 13px; font-weight: 600; color: #FFFFFF;">${liftName}</div>
+              <div style="font-size: 10px; color: var(--text-muted);">Latest: ${latestLog.weight}kg x ${latestLog.reps} reps</div>
+            </div>
+            <div style="text-align: right;">
+              <div style="font-size: 14px; font-weight: 800; color: var(--color-secondary); font-family: var(--font-mono);">${maxWeight} kg</div>
+              <div style="font-size: 9px; color: var(--text-muted);">MAX RECORD</div>
+            </div>
+          </div>
+        `;
+      });
+      maxLiftsHtml += '</div>';
+      maxLiftsContainer.innerHTML = maxLiftsHtml;
+    }
+
+    function handleChartLiftChange(value) {
+      state.selectedChartLift = value;
+      renderChart();
+    }
+
+    // Dynamic SVG Line chart builder (No external graph library)
+    function renderChart() {
+      const container = document.getElementById("chart-container");
+      const liftName = state.selectedChartLift;
+      const liftData = getLiftProgressData();
+      const logs = liftData[liftName] || [];
+      
+      if (logs.length === 0) {
+        container.innerHTML = `
+          <div style="padding: 30px 10px; text-align: center; color: var(--text-muted); font-size: 11px;">
+            No log history available for this lift yet. Set weights in the Tracker tab and complete sessions!
+          </div>
+        `;
+        return;
+      }
+
+      const padding = 34;
+      const width = 500;
+      const height = 240;
+      
+      const weights = logs.map(d => d.weight);
+      const maxWeight = Math.max(...weights);
+      const minWeight = Math.min(...weights);
+      
+      const weightRange = maxWeight - minWeight;
+      const yMin = Math.max(0, minWeight - (weightRange * 0.2 || 5));
+      const yMax = maxWeight + (weightRange * 0.2 || 5);
+      const yRange = yMax - yMin;
+      
+      const getX = (index) => {
+        if (logs.length <= 1) return width / 2;
+        return padding + (index * (width - 2 * padding) / (logs.length - 1));
+      };
+      
+      const getY = (weight) => {
+        return height - padding - ((weight - yMin) * (height - 2 * padding) / yRange);
+      };
+      
+      const points = logs.map((d, i) => `${getX(i)},${getY(d.weight)}`).join(" ");
+
+      let gridLinesHtml = "";
+      [0, 0.25, 0.5, 0.75, 1].forEach((ratio) => {
+        const val = yMin + ratio * yRange;
+        const y = getY(val);
+        gridLinesHtml += `
+          <line x1="${padding}" y1="${y}" x2="${width - padding}" y2="${y}" stroke="rgba(255,255,255,0.03)" stroke-dasharray="3 3"></line>
+          <text x="${padding - 8}" y="${y + 3}" fill="var(--text-muted)" font-size="9" text-anchor="end" font-family="var(--font-mono)">${val.toFixed(1)}</text>
+        `;
+      });
+
+      let lineHtml = "";
+      if (logs.length > 1) {
+        lineHtml = `<polyline fill="none" stroke="url(#lineGrad)" stroke-width="3.5" points="${points}" stroke-linecap="round" stroke-linejoin="round"></polyline>`;
+      }
+
+      let nodesHtml = "";
+      logs.forEach((d, i) => {
+        const cx = getX(i);
+        const cy = getY(d.weight);
+        nodesHtml += `
+          <g>
+            <circle cx="${cx}" cy="${cy}" r="4.5" fill="var(--bg-card)" stroke="${i === logs.length - 1 ? "var(--color-secondary)" : "var(--color-primary)"}" stroke-width="2.5"></circle>
+            <text x="${cx}" y="${cy - 10}" fill="#FFFFFF" font-size="9.5" font-weight="800" text-anchor="middle" font-family="var(--font-mono)">${d.weight}k</text>
+            <text x="${cx}" y="${height - 12}" fill="var(--text-muted)" font-size="8.5" text-anchor="middle">${d.date}</text>
+          </g>
+        `;
+      });
+
+      container.innerHTML = `
+        <div style="overflow-x: auto;">
+          <svg viewBox="0 0 ${width} ${height}" style="width: 100%; height: auto; min-width: 400px;">
+            <defs>
+              <linearGradient id="lineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="var(--color-primary)"></stop>
+                <stop offset="100%" stop-color="var(--color-secondary)"></stop>
+              </linearGradient>
+            </defs>
+            ${gridLinesHtml}
+            ${lineHtml}
+            ${nodesHtml}
+          </svg>
+        </div>
+      `;
+    }
+  </script>
+</body>
+</html>
